@@ -1,4 +1,3 @@
-# tic-game
 
 # 🎮 Welcome to Tic Tac Toe
 
