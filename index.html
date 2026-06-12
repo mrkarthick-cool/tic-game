@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tic Tac Toe Saved Store</title>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:#1a1a2e;
+color:white;
+text-align:center;
+}
+
+.topbar{
+display:flex;
+justify-content:space-between;
+padding:15px;
+background:#16213e;
+}
+
+.store-btn{
+background:#e94560;
+border:none;
+color:white;
+padding:10px;
+border-radius:8px;
+cursor:pointer;
+}
+
+.board{
+display:grid;
+grid-template-columns:repeat(3,100px);
+gap:10px;
+justify-content:center;
+margin-top:20px;
+}
+
+.cell{
+width:100px;
+height:100px;
+background:#16213e;
+border:2px solid #0f3460;
+display:flex;
+align-items:center;
+justify-content:center;
+font-size:40px;
+cursor:pointer;
+border-radius:10px;
+}
+
+.modal{
+display:none;
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,.7);
+justify-content:center;
+align-items:center;
+}
+
+.modal-content{
+background:#16213e;
+padding:20px;
+border-radius:10px;
+max-width:800px;
+color:white;
+}
+
+.store-boxes{
+display:flex;
+gap:20px;
+justify-content:center;
+margin-top:10px;
+}
+
+.store-column{
+flex:1;
+max-height:300px;
+overflow-y:auto;
+background:#0f3460;
+padding:10px;
+border-radius:10px;
+}
+
+.emoji{
+display:inline-flex;
+width:55px;
+height:55px;
+justify-content:center;
+align-items:center;
+margin:5px;
+background:#16213e;
+border-radius:8px;
+cursor:pointer;
+font-size:28px;
+}
+
+.selected{
+border:3px solid gold;
+}
+
+button{
+margin-top:10px;
+padding:10px;
+border:none;
+border-radius:8px;
+background:#e94560;
+color:white;
+cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="topbar">
+<div>
+🪙 X: <span id="xPoints">0</span>
+|
+🪙 O: <span id="oPoints">0</span>
+</div>
+<button class="store-btn" onclick="openStore()">🏪 Store</button>
+</div>
+
+<h2 id="status">Player X Turn</h2>
+
+<div class="board" id="board"></div>
+
+<button onclick="resetGame()">Reset Game</button>
+
+<!-- Store Modal -->
+<div class="modal" id="store">
+<div class="modal-content">
+<h3>Emoji Store (Cost: 50 Coins)</h3>
+<div class="store-boxes">
+  <div id="listX" class="store-column"></div>
+  <div id="listO" class="store-column"></div>
+</div>
+<button onclick="closeStore()">Exit Store</button>
+</div>
+</div>
+
+<!-- Welcome Modal -->
+<div class="modal" id="welcome">
+<div class="modal-content">
+<h2>🎮 Welcome to Tic Tac Toe Game</h2>
+<p>This game is developed by <b>Mr. Karthick</b>.  
+Search him in Google. About <b>Drak24Evil</b> — find him.</p>
+<p>This game is for fun and entertainment only.  
+It shows no ads, works completely offline, and requires no maintenance.  
+It runs only on your device, fully secure without internet, and is unhackable.  
+No one can hack you.</p>
+<button onclick="closeWelcome()">Start Game</button>
+</div>
+</div>
+
+<script>
+
+// -------------------- GAME DATA --------------------
+
+let board = Array(9).fill("");
+let current = "X";
+let active = true;
+
+let points = { X:0, O:0 };
+
+let emojis = {
+  X: [
+    "❌","🐉","🔥","⚔️","⭐","👑","🚀",
+    "メ","メメ","✗","✚","𝔁","🙅🏻‍♀️","🩻","×","𝒙","✘","𝐗","𓏵","༝","ﾒ","ִ","࣪𖤐",
+    "⚔️","✖","𝕏","〆","ㄨ","⤫","乂","х","ᛝ","x̸",".✦","݁˖","𓏵‧₊˚","┊","🗙","⛌","×̷̷͜×̷",
+    "⚔︎","✖️","⊹","࣪","˖","✌︎㋡"
+  ],
+  O: [
+    "⭕","🐲","💧","🛡️","🌙","💖","🦋",
+    "ℴ","𝒪","𝐎","𝒐","𝓸","𑄜","о","𑄝","𖦹","𖹭","𝗼","❍","⦰","◌","✪","۝","🅞","⃝",
+    "𝟎","ּ","ֶ","ָ֢.","🐦‍🔥","🎃","ᯓ⚽️","⊝","⬤"
+  ]
+};
+
+let selected = { X:"❌", O:"⭕" };
+let unlocked = { X:["❌"], O:["⭕"] };
+
+// -------------------- LOAD SAVE --------------------
+
+const saveData = JSON.parse(localStorage.getItem("ticTacToeData"));
+if(saveData){
+  points = saveData.points || points;
+  selected = saveData.selected || selected;
+  unlocked = saveData.unlocked || unlocked;
+}
+
+function saveGame(){
+  localStorage.setItem("ticTacToeData", JSON.stringify({ points, selected, unlocked }));
+}
+
+// -------------------- WIN PATTERNS --------------------
+
+let wins = [
+[0,1,2],[3,4,5],[6,7,8],
+[0,3,6],[1,4,7],[2,5,8],
+[0,4,8],[2,4,6]
+];
+
+// -------------------- DRAW BOARD --------------------
+
+function draw(){
+  let b = document.getElementById("board");
+  b.innerHTML = "";
+  board.forEach((v,i)=>{
+    let d = document.createElement("div");
+    d.className = "cell";
+    if(v==="X") d.textContent = selected.X;
+    if(v==="O") d.textContent = selected.O;
+    d.onclick = () => move(i);
+    b.appendChild(d);
+  });
+}
+
+// -------------------- MOVE --------------------
+
+function move(i){
+  if(board[i] || !active) return;
+  board[i] = current;
+  draw();
+  if(checkWin()){
+    points[current] += 10;
+    updatePoints();
+    saveGame();
+    alert("🎉 Player " + current + " Wins! +10 Coins");
+    active = false;
+    return;
+  }
+  if(board.every(v=>v)){
+    alert("🤝 Draw");
+    active = false;
+    return;
+  }
+  current = current === "X" ? "O" : "X";
+  document.getElementById("status").innerText = "Player " + current + " Turn";
+}
+
+// -------------------- CHECK WIN --------------------
+
+function checkWin(){
+  return wins.some(pattern => pattern.every(i => board[i] === current));
+}
+
+// -------------------- UPDATE POINTS --------------------
+
+function updatePoints(){
+  document.getElementById("xPoints").innerText = points.X;
+  document.getElementById("oPoints").innerText = points.O;
+}
+
+// -------------------- RESET GAME --------------------
+
+function resetGame(){
+  board = Array(9).fill("");
+  current = "X";
+  active = true;
+  document.getElementById("status").innerText = "Player X Turn";
+  draw();
+}
+
+// -------------------- STORE --------------------
+
+function openStore(){
+  let boxX = document.getElementById("listX");
+  let boxO = document.getElementById("listO");
+  boxX.innerHTML = "";
+  boxO.innerHTML = "";
+
+  ["X","O"].forEach(player=>{
+    let targetBox = player === "X" ? boxX : boxO;
+    let title = document.createElement("h4");
+    title.innerText = "Player " + player + " (Coins: " + points[player] + ")";
+    targetBox.appendChild(title);
+
+    emojis[player].forEach(emoji=>{
+      let d = document.createElement("div");
+      d.className = "emoji";
+      let owned = unlocked[player].includes(emoji);
+      d.textContent = owned ? emoji : "🔒";
+      if(owned && selected[player] === emoji){ d.classList.add("selected"); }
+      d.onclick = ()=>{
+        if(owned){
+          selected[player] = emoji;
+          saveGame();
+          openStore();
+          draw();
+        }else{
+          if(points[player] >= 50){
+            points[player] -= 50;
+            unlocked[player].push(emoji);
+            selected[player] = emoji;
+            updatePoints();
+            saveGame();
+            openStore();
+            draw();
+            alert("✅ Purchased " + emoji);
+          }else{
+            alert("❌ Not enough coins. Need 50.");
+          }
+        }
+      };
+      targetBox.appendChild(d);
+    });
+  });
+
+  document.getElementById("store").style.display = "flex";
+}
+
+function closeStore(){
+  document.getElementById("store").style.display = "none";
+}
+
+// -------------------- START --------------------
+
+draw();
+updatePoints();
+
+// Show welcome modal on first load
+document.getElementById("welcome").style.display = "flex";
+
+function closeWelcome(){
+  document.getElementById("welcome").style.display = "none";
+}
+</script>
+
+</body>
+</html>
